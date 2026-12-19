@@ -1,0 +1,10 @@
+﻿/target/
+/logs/
+/backups/
+/reports/
+.env
+*.log
+*.iml
+.idea/
+.vscode/
+.DS_Store

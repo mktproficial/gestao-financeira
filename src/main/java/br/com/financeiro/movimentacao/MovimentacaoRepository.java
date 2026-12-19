@@ -1,0 +1,48 @@
+package br.com.financeiro.movimentacao;
+import br.com.financeiro.common.StatusMovimentacao;
+import br.com.financeiro.common.TipoMovimentacao;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+public interface MovimentacaoRepository extends JpaRepository<Movimentacao, String> {
+    List<Movimentacao> findByPessoaIdOrderByDataCompetenciaDesc(String pessoaId);
+    List<Movimentacao> findByGrupoIdOrderByDataCompetenciaDesc(String grupoId);
+    List<Movimentacao> findByContaIdOrderByDataCompetenciaDesc(String contaId);
+    List<Movimentacao> findAllByOrderByDataCompetenciaDesc();
+
+    @Query("select coalesce(sum(m.valor),0) from Movimentacao m where m.conta.id = :contaId and m.tipo = :tipo and m.status = :status")
+    BigDecimal somaPorContaETipo(String contaId, TipoMovimentacao tipo, StatusMovimentacao status);
+
+    @Query("select coalesce(sum(m.valor),0) from Movimentacao m where m.conta.id = :contaId and m.tipo = :tipo and m.status = :status and m.dataCaixa between :inicio and :fim")
+    BigDecimal somaPorContaTipoPeriodoCaixa(String contaId, TipoMovimentacao tipo, StatusMovimentacao status, LocalDate inicio, LocalDate fim);
+
+    @Query("select coalesce(sum(m.valor),0) from Movimentacao m where m.tipo = :tipo and m.status = :status and m.dataCompetencia between :inicio and :fim")
+    BigDecimal somaPorTipoPeriodoCompetencia(TipoMovimentacao tipo, StatusMovimentacao status, LocalDate inicio, LocalDate fim);
+
+    @Query("select coalesce(sum(m.valor),0) from Movimentacao m where m.tipo = :tipo and m.status = :status and m.dataCaixa between :inicio and :fim")
+    BigDecimal somaPorTipoPeriodoCaixa(TipoMovimentacao tipo, StatusMovimentacao status, LocalDate inicio, LocalDate fim);
+
+    @Query("select coalesce(sum(m.valor),0) from Movimentacao m where m.pessoa.id = :pessoaId and m.tipo = :tipo and m.status = :status and m.dataCompetencia between :inicio and :fim")
+    BigDecimal somaPorPessoaTipoPeriodoCompetencia(String pessoaId, TipoMovimentacao tipo, StatusMovimentacao status, LocalDate inicio, LocalDate fim);
+
+    @Query("select coalesce(sum(m.valor),0) from Movimentacao m where m.pessoa.id = :pessoaId and m.tipo = :tipo and m.status = :status and m.dataCaixa between :inicio and :fim")
+    BigDecimal somaPorPessoaTipoPeriodoCaixa(String pessoaId, TipoMovimentacao tipo, StatusMovimentacao status, LocalDate inicio, LocalDate fim);
+
+    @Query("select coalesce(sum(m.valor),0) from Movimentacao m where m.grupo.id = :grupoId and m.tipo = :tipo and m.status = :status and m.dataCompetencia between :inicio and :fim")
+    BigDecimal somaPorGrupoTipoPeriodoCompetencia(String grupoId, TipoMovimentacao tipo, StatusMovimentacao status, LocalDate inicio, LocalDate fim);
+
+    @Query("select m from Movimentacao m where (:pessoaId is null or m.pessoa.id = :pessoaId) and (:grupoId is null or m.grupo.id = :grupoId) and (:tipo is null or m.tipo = :tipo) and m.dataCompetencia between :inicio and :fim order by m.dataCompetencia desc")
+    List<Movimentacao> filtrar(String pessoaId, String grupoId, TipoMovimentacao tipo, LocalDate inicio, LocalDate fim);
+
+    @Query(value = "select coalesce(sum(valor),0) from pagamentos_fatura where conta_id = :contaId", nativeQuery = true)
+    BigDecimal somaPagamentosFaturaPorConta(String contaId);
+
+    @Query(value = "select coalesce(sum(case when d.natureza = 'PAGAR' then pd.valor_total when d.natureza = 'RECEBER' then -pd.valor_total else 0 end),0) " +
+            "from pagamentos_divida pd join dividas d on d.id = pd.divida_id where pd.conta_id = :contaId", nativeQuery = true)
+    BigDecimal somaPagamentosDividaPorConta(String contaId);
+}
+
+

@@ -1,0 +1,12 @@
+package br.com.financeiro.reserva;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import java.math.BigDecimal;
+import java.util.List;
+public interface MovimentacaoReservaRepository extends JpaRepository<MovimentacaoReserva, String> {
+    List<MovimentacaoReserva> findByReservaIdOrderByDataDesc(String reservaId);
+    @Query("select coalesce(sum(m.valor),0) from MovimentacaoReserva m where m.conta.id = :contaId and m.tipo = 'DEPOSITO'")
+    BigDecimal somaDepositosPorConta(String contaId);
+    @Query("select coalesce(sum(m.valor),0) from MovimentacaoReserva m where m.conta.id = :contaId and m.tipo = 'RETIRADA'")
+    BigDecimal somaRetiradasPorConta(String contaId);
+}
