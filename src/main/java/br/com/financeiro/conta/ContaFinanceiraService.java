@@ -1,4 +1,5 @@
 package br.com.financeiro.conta;
+
 import br.com.financeiro.auditoria.AuditoriaService;
 import br.com.financeiro.common.BusinessException;
 import br.com.financeiro.common.Money;
@@ -12,6 +13,7 @@ import br.com.financeiro.pessoa.PessoaRepository;
 import br.com.financeiro.reserva.MovimentacaoReservaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -47,9 +49,9 @@ public class ContaFinanceiraService {
 
     @Transactional
     public ContaFinanceira atualizar(String id, String nome, String tipo, String instituicao, boolean permiteNegativo) {
-        ContaFinanceira c = buscar(id);
-        if (nome == null || nome.isBlank()) throw new BusinessException("Nome da conta é obrigatório.");
-        if (tipo == null || tipo.isBlank()) throw new BusinessException("Tipo da conta é obrigatório.");
+        ContaFinanceira c = buscarEntidade(id);
+        if (nome == null || nome.isBlank()) throw new BusinessException("Nome da conta e obrigatorio.");
+        if (tipo == null || tipo.isBlank()) throw new BusinessException("Tipo da conta e obrigatorio.");
         String antes = resumo(c);
         c.setNome(nome.trim());
         c.setTipo(tipo.trim().toUpperCase());
@@ -62,7 +64,7 @@ public class ContaFinanceiraService {
 
     @Transactional
     public void desativar(String id) {
-        ContaFinanceira c = buscar(id);
+        ContaFinanceira c = buscarEntidade(id);
         c.setAtiva(false);
         repo.save(c);
         auditoria.registrar("CONTA", c.getId(), "DESATIVACAO", null, null, null);
@@ -70,42 +72,60 @@ public class ContaFinanceiraService {
 
     @Transactional(readOnly = true)
     public ContaFinanceira buscar(String id) {
-        return repo.findById(id).orElseThrow(() -> new BusinessException("Conta não encontrada."));
+        return repo.findByIdComProprietario(id).orElseThrow(() -> new BusinessException("Conta nao encontrada."));
     }
 
     @Transactional(readOnly = true)
-    public List<ContaFinanceira> listar() { return repo.findAllByOrderByNomeAsc(); }
+    public ContaFinanceira buscarEntidade(String id) {
+        return repo.findById(id).orElseThrow(() -> new BusinessException("Conta nao encontrada."));
+    }
+
     @Transactional(readOnly = true)
-    public List<ContaFinanceira> listarAtivas() { return repo.findByAtivaTrueOrderByNomeAsc(); }
+    public ContaResumo buscarResumo(String id) {
+        ContaFinanceira c = buscar(id);
+        return toResumo(c);
+    }
+
     @Transactional(readOnly = true)
-    public List<ContaFinanceira> listarPorPessoa(String pessoaId) { return repo.findByPessoaIdOrderByNomeAsc(pessoaId); }
+    public List<ContaFinanceira> listar() { return repo.findAllComProprietario(); }
+
+    @Transactional(readOnly = true)
+    public List<ContaFinanceira> listarAtivas() { return repo.findAtivasComProprietario(); }
+
+    @Transactional(readOnly = true)
+    public List<ContaResumo> listarResumos() {
+        return repo.findAllComProprietario().stream().map(this::toResumo).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContaResumo> listarAtivasResumos() {
+        return repo.findAtivasComProprietario().stream().map(this::toResumo).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContaFinanceira> listarPorPessoa(String pessoaId) { return repo.findByPessoaIdComProprietario(pessoaId); }
 
     @Transactional(readOnly = true)
     public BigDecimal calcularSaldo(String contaId) {
-        ContaFinanceira c = buscar(contaId);
+        ContaFinanceira c = buscarEntidade(contaId);
         BigDecimal saldo = Money.nvl(c.getSaldoInicial());
-        // Movimentações efetivadas (caixa) que impactam a conta
         BigDecimal entradas = Money.nvl(movRepo.somaPorContaETipo(contaId, TipoMovimentacao.ENTRADA, StatusMovimentacao.EFETIVADA));
         BigDecimal saidas = Money.nvl(movRepo.somaPorContaETipo(contaId, TipoMovimentacao.DESPESA, StatusMovimentacao.EFETIVADA));
         saldo = saldo.add(entradas).subtract(saidas);
-        // Transferências
         BigDecimal transfIn = Money.nvl(transfRepo.somaEntradas(contaId));
         BigDecimal transfOut = Money.nvl(transfRepo.somaSaidas(contaId));
         saldo = saldo.add(transfIn).subtract(transfOut);
-        // Movimentações de reserva (depósito sai da conta, retirada entra na conta)
         BigDecimal depReserva = Money.nvl(reservaMovRepo.somaDepositosPorConta(contaId));
         BigDecimal retReserva = Money.nvl(reservaMovRepo.somaRetiradasPorConta(contaId));
         saldo = saldo.subtract(depReserva).add(retReserva);
-        // Pagamentos de fatura de cartão saem da conta (registrados em pagamentos_fatura)
         BigDecimal pgFaturas = Money.nvl(movRepo.somaPagamentosFaturaPorConta(contaId));
         saldo = saldo.subtract(pgFaturas);
-        // Pagamentos de dívida saem/entram? depende da natureza; tratados via movimentação ou pagamento_divida.
-        // Pagamentos de dívida vinculados a conta (saída de dinheiro real)
         BigDecimal pgDivida = Money.nvl(movRepo.somaPagamentosDividaPorConta(contaId));
         saldo = saldo.subtract(pgDivida);
         return Money.scale(saldo);
     }
 
+    @Transactional(readOnly = true)
     public void validarSaldoSuficiente(ContaFinanceira conta, BigDecimal valorSaida) {
         BigDecimal saldo = calcularSaldo(conta.getId());
         if (saldo.subtract(valorSaida).compareTo(BigDecimal.ZERO) < 0 && !conta.isPermiteSaldoNegativo()) {
@@ -113,14 +133,31 @@ public class ContaFinanceiraService {
         }
     }
 
+    private ContaResumo toResumo(ContaFinanceira c) {
+        String proprietario;
+        String tipoProprietario;
+        if (c.getPessoa() != null) {
+            proprietario = c.getPessoa().getNome();
+            tipoProprietario = "PESSOA";
+        } else if (c.getGrupo() != null) {
+            proprietario = c.getGrupo().getNome();
+            tipoProprietario = "GRUPO";
+        } else {
+            proprietario = "-";
+            tipoProprietario = "-";
+        }
+        return new ContaResumo(c.getId(), c.getNome(), c.getTipo(), c.getInstituicao(), proprietario, tipoProprietario,
+                c.getSaldoInicial(), calcularSaldo(c.getId()), c.getDataReferenciaSaldo(), c.isAtiva(), c.isPermiteSaldoNegativo());
+    }
+
     private void validar(String nome, String tipo, String pessoaId, String grupoId, BigDecimal saldoInicial, LocalDate dataRef) {
-        if (nome == null || nome.isBlank()) throw new BusinessException("Nome da conta é obrigatório.");
-        if (tipo == null || tipo.isBlank()) throw new BusinessException("Tipo da conta é obrigatório.");
+        if (nome == null || nome.isBlank()) throw new BusinessException("Nome da conta e obrigatorio.");
+        if (tipo == null || tipo.isBlank()) throw new BusinessException("Tipo da conta e obrigatorio.");
         boolean temPessoa = pessoaId != null && !pessoaId.isBlank();
         boolean temGrupo = grupoId != null && !grupoId.isBlank();
-        if (temPessoa == temGrupo) throw new BusinessException("Conta deve ter exatamente um proprietário: pessoa OU grupo.");
-        if (saldoInicial == null) throw new BusinessException("Saldo inicial é obrigatório.");
-        if (dataRef == null) throw new BusinessException("Data de referência do saldo é obrigatória.");
+        if (temPessoa == temGrupo) throw new BusinessException("Conta deve ter exatamente um proprietario: pessoa OU grupo.");
+        if (saldoInicial == null) throw new BusinessException("Saldo inicial e obrigatorio.");
+        if (dataRef == null) throw new BusinessException("Data de referencia do saldo e obrigatoria.");
     }
 
     private void aplicar(ContaFinanceira c, String nome, String tipo, String instituicao, String pessoaId, String grupoId,
@@ -129,10 +166,10 @@ public class ContaFinanceiraService {
         c.setTipo(tipo.trim().toUpperCase());
         c.setInstituicao(instituicao == null || instituicao.isBlank() ? null : instituicao.trim());
         if (pessoaId != null && !pessoaId.isBlank()) {
-            Pessoa p = pessoaRepo.findById(pessoaId).orElseThrow(() -> new BusinessException("Pessoa não encontrada."));
+            Pessoa p = pessoaRepo.findById(pessoaId).orElseThrow(() -> new BusinessException("Pessoa nao encontrada."));
             c.setPessoa(p); c.setGrupo(null);
         } else {
-            GrupoFamiliar g = grupoRepo.findById(grupoId).orElseThrow(() -> new BusinessException("Grupo não encontrado."));
+            GrupoFamiliar g = grupoRepo.findById(grupoId).orElseThrow(() -> new BusinessException("Grupo nao encontrado."));
             c.setGrupo(g); c.setPessoa(null);
         }
         c.setSaldoInicial(Money.scale(saldoInicial));

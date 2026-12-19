@@ -8,4 +8,7 @@ public interface FaturaCartaoRepository extends JpaRepository<FaturaCartao,Strin
     Optional<FaturaCartao> findByCartaoIdAndCompetenciaAnoAndCompetenciaMes(String cartaoId, int ano, int mes);
     @Query("select f from FaturaCartao f where f.cartao.id = :cartaoId and f.status in ('ABERTA','FECHADA','PARCIAL') order by f.competenciaAno, f.competenciaMes")
     List<FaturaCartao> findAbertas(String cartaoId);
+
+    @Query("select f from FaturaCartao f join fetch f.cartao c join fetch c.titular where f.status in ('ABERTA','FECHADA','PARCIAL')")
+    List<FaturaCartao> findAbertasComCartaoETitular();
 }

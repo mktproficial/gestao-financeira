@@ -42,16 +42,16 @@ public class RecorrenciaService {
     @Transactional
     public ContaRecorrente criar(String nome, String tipo, BigDecimal valor, String categoriaId, String pessoaId, String contaId, String grupoId,
                                  String periodicidade, Integer intervaloDias, Integer diaVencimento, LocalDate inicio, LocalDate fim) {
-        if (nome == null || nome.isBlank()) throw new BusinessException("Nome é obrigatório.");
+        if (nome == null || nome.isBlank()) throw new BusinessException("Nome Ã© obrigatÃ³rio.");
         if (!"ENTRADA".equals(tipo) && !"DESPESA".equals(tipo)) throw new BusinessException("Tipo deve ser ENTRADA ou DESPESA.");
         if (!Money.positive(valor)) throw new BusinessException("Valor previsto deve ser maior que zero.");
-        Pessoa pessoa = pessoaRepo.findById(pessoaId).orElseThrow(() -> new BusinessException("Pessoa não encontrada."));
+        Pessoa pessoa = pessoaRepo.findById(pessoaId).orElseThrow(() -> new BusinessException("Pessoa nÃ£o encontrada."));
         ContaRecorrente c = new ContaRecorrente();
         c.setNome(nome.trim()); c.setTipo(tipo); c.setValorPrevisto(Money.scale(valor));
         c.setPessoa(pessoa);
-        if (categoriaId != null && !categoriaId.isBlank()) c.setCategoria(categoriaRepo.findById(categoriaId).orElseThrow(() -> new BusinessException("Categoria não encontrada.")));
-        if (contaId != null && !contaId.isBlank()) c.setConta(contaFinRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta não encontrada.")));
-        if (grupoId != null && !grupoId.isBlank()) c.setGrupo(grupoRepo.findById(grupoId).orElseThrow(() -> new BusinessException("Grupo não encontrado.")));
+        if (categoriaId != null && !categoriaId.isBlank()) c.setCategoria(categoriaRepo.findById(categoriaId).orElseThrow(() -> new BusinessException("Categoria nÃ£o encontrada.")));
+        if (contaId != null && !contaId.isBlank()) c.setConta(contaFinRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta nÃ£o encontrada.")));
+        if (grupoId != null && !grupoId.isBlank()) c.setGrupo(grupoRepo.findById(grupoId).orElseThrow(() -> new BusinessException("Grupo nÃ£o encontrado.")));
         c.setPeriodicidade(periodicidade == null ? "MENSAL" : periodicidade.trim().toUpperCase());
         c.setIntervaloDias(intervaloDias);
         c.setDiaVencimento(diaVencimento);
@@ -100,9 +100,9 @@ public class RecorrenciaService {
 
     @Transactional
     public Movimentacao confirmarPagamento(String lancamentoId, LocalDate dataPagamento) {
-        LancamentoRecorrente l = lancRepo.findById(lancamentoId).orElseThrow(() -> new BusinessException("Lançamento recorrente não encontrado."));
-        if ("PAGO".equals(l.getStatus())) throw new BusinessException("Lançamento já foi pago.");
-        if ("CANCELADO".equals(l.getStatus())) throw new BusinessException("Lançamento cancelado.");
+        LancamentoRecorrente l = lancRepo.findById(lancamentoId).orElseThrow(() -> new BusinessException("LanÃ§amento recorrente nÃ£o encontrado."));
+        if ("PAGO".equals(l.getStatus())) throw new BusinessException("LanÃ§amento jÃ¡ foi pago.");
+        if ("CANCELADO".equals(l.getStatus())) throw new BusinessException("LanÃ§amento cancelado.");
         ContaRecorrente c = l.getContaRecorrente();
         TipoMovimentacao tipo = "ENTRADA".equals(c.getTipo()) ? TipoMovimentacao.ENTRADA : TipoMovimentacao.DESPESA;
         Movimentacao m = movimentacaoService.registrar(tipo, c.getNome() + " (" + l.getCompetencia() + ")", l.getValorPrevisto(),
@@ -110,7 +110,7 @@ public class RecorrenciaService {
                 c.getCategoria() != null ? c.getCategoria().getId() : null, null,
                 c.getPessoa().getId(), c.getConta() != null ? c.getConta().getId() : null,
                 c.getGrupo() != null ? c.getGrupo().getId() : null,
-                null, "Gerado por recorrência " + c.getNome(), StatusMovimentacao.EFETIVADA, null, null);
+                null, "Gerado por recorrÃªncia " + c.getNome(), StatusMovimentacao.EFETIVADA, null, null);
         l.setStatus("PAGO");
         l.setMovimentacaoId(m.getId());
         lancRepo.save(l);
@@ -124,12 +124,12 @@ public class RecorrenciaService {
     @Transactional public void pausar(String id){ ContaRecorrente c = buscar(id); c.setAtiva(false); contaRepo.save(c); auditoria.registrar("CONTA_RECORRENTE", id, "ALTERACAO", null, "{\"ativa\":false}", "Pausada"); }
     @Transactional public void reativar(String id){ ContaRecorrente c = buscar(id); c.setAtiva(true); contaRepo.save(c); auditoria.registrar("CONTA_RECORRENTE", id, "ALTERACAO", null, "{\"ativa\":true}", "Reativada"); }
     @Transactional public void encerrar(String id, LocalDate fim){ ContaRecorrente c = buscar(id); c.setAtiva(false); c.setDataFim(fim == null ? LocalDate.now() : fim); contaRepo.save(c); auditoria.registrar("CONTA_RECORRENTE", id, "ALTERACAO", null, "{\"encerrada\":true}", "Encerrada"); }
-    @Transactional public void excluirLogico(String id){ ContaRecorrente c = buscar(id); c.setAtiva(false); c.setDataFim(LocalDate.now()); contaRepo.save(c); auditoria.registrar("CONTA_RECORRENTE", id, "EXCLUSAO_LOGICA", null, null, "Exclusão lógica"); }
+    @Transactional public void excluirLogico(String id){ ContaRecorrente c = buscar(id); c.setAtiva(false); c.setDataFim(LocalDate.now()); contaRepo.save(c); auditoria.registrar("CONTA_RECORRENTE", id, "EXCLUSAO_LOGICA", null, null, "ExclusÃ£o lÃ³gica"); }
 
-    @Transactional(readOnly=true) public ContaRecorrente buscar(String id){ return contaRepo.findById(id).orElseThrow(() -> new BusinessException("Conta recorrente não encontrada.")); }
+    @Transactional(readOnly=true) public ContaRecorrente buscar(String id){ return contaRepo.findById(id).orElseThrow(() -> new BusinessException("Conta recorrente nÃ£o encontrada.")); }
     @Transactional(readOnly=true) public List<ContaRecorrente> listar(){ return contaRepo.findAllByOrderByNomeAsc(); }
     @Transactional(readOnly=true) public List<LancamentoRecorrente> listarLancamentos(String contaRecorrenteId){ return lancRepo.findByContaRecorrenteIdOrderByDataPrevistaDesc(contaRecorrenteId); }
-    @Transactional(readOnly=true) public List<LancamentoRecorrente> listarPendentes(){ return lancRepo.findByStatusOrderByDataPrevistaAsc("PENDENTE"); }
+    @Transactional(readOnly=true) public List<LancamentoRecorrenteResumo> listarPendentes(){ return lancRepo.findPendentesComConta().stream().map(l -> new LancamentoRecorrenteResumo(l.getId(), l.getContaRecorrente().getNome(), l.getCompetencia(), l.getDataPrevista(), l.getValorPrevisto(), l.getStatus())).toList(); }
 
     private void validarPeriodicidade(ContaRecorrente c) {
         String p = c.getPeriodicidade();
@@ -179,7 +179,7 @@ public class RecorrenciaService {
         if (isMensalOuMaior(c.getPeriodicidade()) || "PERSONALIZADA".equals(c.getPeriodicidade()) || "QUINZENAL".equals(c.getPeriodicidade())) {
             return YearMonth.from(d).toString(); // YYYY-MM
         }
-        // semanal/diaria: usa data ISO como competência para garantir unicidade por ocorrência
+        // semanal/diaria: usa data ISO como competÃªncia para garantir unicidade por ocorrÃªncia
         if ("SEMANAL".equals(c.getPeriodicidade())) {
             // YYYY-Www
             java.time.temporal.WeekFields wf = java.time.temporal.WeekFields.ISO;
@@ -191,3 +191,4 @@ public class RecorrenciaService {
     }
     private String esc(String s){ return s==null?"":s.replace("\\","\\\\").replace("\"","\\\""); }
 }
+

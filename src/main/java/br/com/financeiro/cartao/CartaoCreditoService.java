@@ -32,8 +32,8 @@ public class CartaoCreditoService {
 
     @Transactional
     public CartaoCredito cadastrar(String nome, String instituicao, String titularId, BigDecimal limite, int diaFechamento, int diaVencimento) {
-        if (nome == null || nome.isBlank()) throw new BusinessException("Nome do cartão é obrigatório.");
-        Pessoa titular = pessoaRepo.findById(titularId).orElseThrow(() -> new BusinessException("Titular não encontrado."));
+        if (nome == null || nome.isBlank()) throw new BusinessException("Nome do cartÃ£o Ã© obrigatÃ³rio.");
+        Pessoa titular = pessoaRepo.findById(titularId).orElseThrow(() -> new BusinessException("Titular nÃ£o encontrado."));
         if (!Money.positive(limite)) throw new BusinessException("Limite deve ser maior que zero.");
         if (diaFechamento < 1 || diaFechamento > 28) throw new BusinessException("Dia de fechamento deve ser entre 1 e 28.");
         if (diaVencimento < 1 || diaVencimento > 28) throw new BusinessException("Dia de vencimento deve ser entre 1 e 28.");
@@ -49,21 +49,22 @@ public class CartaoCreditoService {
     @Transactional
     public CartaoCredito atualizar(String id, String nome, String instituicao, BigDecimal limite, int diaFechamento, int diaVencimento, boolean ativo) {
         CartaoCredito c = buscar(id);
-        if (nome == null || nome.isBlank()) throw new BusinessException("Nome do cartão é obrigatório.");
+        if (nome == null || nome.isBlank()) throw new BusinessException("Nome do cartÃ£o Ã© obrigatÃ³rio.");
         c.setNome(nome.trim()); c.setInstituicao(instituicao==null||instituicao.isBlank()?null:instituicao.trim());
         c.setLimiteTotal(Money.scale(limite)); c.setDiaFechamento(diaFechamento); c.setDiaVencimento(diaVencimento); c.setAtivo(ativo);
         return cartaoRepo.save(c);
     }
 
-    @Transactional(readOnly=true) public CartaoCredito buscar(String id){ return cartaoRepo.findById(id).orElseThrow(() -> new BusinessException("Cartão não encontrado.")); }
-    @Transactional(readOnly=true) public List<CartaoCredito> listar(){ return cartaoRepo.findAllByOrderByNomeAsc(); }
+    @Transactional(readOnly=true) public CartaoCredito buscar(String id){ return cartaoRepo.findById(id).orElseThrow(() -> new BusinessException("CartÃ£o nÃ£o encontrado.")); }
+    @Transactional(readOnly=true) public List<CartaoResumo> listar(){ return cartaoRepo.findAllComTitular().stream().map(c -> new CartaoResumo(c.getId(),c.getNome(),c.getInstituicao(),c.getTitular().getNome(),c.getLimiteTotal(),c.getDiaFechamento(),c.getDiaVencimento(),c.isAtivo())).toList(); }
+    @Transactional(readOnly=true) public List<CartaoCredito> listarEntidades(){ return cartaoRepo.findAllComTitular(); }
     @Transactional(readOnly=true) public List<FaturaCartao> listarFaturas(String cartaoId){ return faturaRepo.findByCartaoIdOrderByCompetenciaAnoDescCompetenciaMesDesc(cartaoId); }
     @Transactional(readOnly=true) public List<FaturaCartao> listarFaturasAbertas(String cartaoId){ return faturaRepo.findAbertas(cartaoId); }
     @Transactional(readOnly=true) public List<PagamentoFatura> listarPagamentos(String faturaId){ return pagRepo.findByFaturaIdOrderByDataPagamentoDesc(faturaId); }
 
     /**
-     * Determina a fatura (competência) para uma compra na data informada, criando a fatura se necessário.
-     * Regra: compra após o fechamento cai na fatura do mês seguinte.
+     * Determina a fatura (competÃªncia) para uma compra na data informada, criando a fatura se necessÃ¡rio.
+     * Regra: compra apÃ³s o fechamento cai na fatura do mÃªs seguinte.
      */
     @Transactional
     public FaturaCartao obterOuCriarFaturaParaCompra(String cartaoId, LocalDate dataCompra) {
@@ -84,7 +85,7 @@ public class CartaoCreditoService {
                     f.setCompetenciaAno(competencia.getYear());
                     f.setCompetenciaMes(competencia.getMonthValue());
                     LocalDate fechamento = safeDate(competencia.getYear(), competencia.getMonthValue(), cartao.getDiaFechamento());
-                    // vencimento pode ser no mesmo mês ou no mês seguinte dependendo do cartão; simplificação: se vencimento <= fechamento, vence no mês seguinte
+                    // vencimento pode ser no mesmo mÃªs ou no mÃªs seguinte dependendo do cartÃ£o; simplificaÃ§Ã£o: se vencimento <= fechamento, vence no mÃªs seguinte
                     YearMonth mesVenc = (cartao.getDiaVencimento() <= cartao.getDiaFechamento()) ? competencia.plusMonths(1) : competencia;
                     LocalDate vencimento = safeDate(mesVenc.getYear(), mesVenc.getMonthValue(), cartao.getDiaVencimento());
                     f.setDataFechamento(fechamento);
@@ -105,8 +106,8 @@ public class CartaoCreditoService {
 
     @Transactional
     public PagamentoFatura pagarFatura(String faturaId, String contaId, BigDecimal valor, LocalDate data, String observacao) {
-        FaturaCartao f = faturaRepo.findById(faturaId).orElseThrow(() -> new BusinessException("Fatura não encontrada."));
-        ContaFinanceira conta = contaRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta não encontrada."));
+        FaturaCartao f = faturaRepo.findById(faturaId).orElseThrow(() -> new BusinessException("Fatura nÃ£o encontrada."));
+        ContaFinanceira conta = contaRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta nÃ£o encontrada."));
         if (!Money.positive(valor)) throw new BusinessException("Valor do pagamento deve ser maior que zero.");
         BigDecimal saldoAberto = Money.scale(f.getValorTotal().subtract(f.getValorPago()));
         if (Money.scale(valor).compareTo(saldoAberto) > 0) throw new BusinessException("Pagamento maior que o saldo aberto da fatura ("+Money.fmt(saldoAberto)+").");
@@ -161,3 +162,4 @@ public class CartaoCreditoService {
     }
     private String esc(String s){ return s==null?"":s.replace("\\","\\\\").replace("\"","\\\""); }
 }
+

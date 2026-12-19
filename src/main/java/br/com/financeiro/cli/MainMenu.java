@@ -235,11 +235,25 @@ public class MainMenu implements CommandLineRunner {
                     io.success("Conta criada. ID: " + c.getId());
                 }
                 case "2" -> {
-                    List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Nome","Tipo","Proprietario","Saldo inicial","Ativa"});
-                    for (var c: contaService.listar()) rows.add(new String[]{c.getId(), c.getNome(), c.getTipo(), c.getNomeDono(), Money.fmt(c.getSaldoInicial()), c.isAtiva()?"Sim":"Nao"});
+                    List<String[]> rows=new ArrayList<>();
+                    rows.add(new String[]{"ID","Nome","Tipo","Instituicao","Proprietario","Tipo dono","Saldo atual","Situacao"});
+                    for (var c: contaService.listarResumos()) {
+                        rows.add(new String[]{c.getId(), c.getNome(), c.getTipo(), nvl(c.getInstituicao()), c.getProprietario(),
+                                c.getProprietarioTipo(), Money.fmt(c.getSaldoAtual()), c.isAtiva()?"Ativa":"Inativa"});
+                    }
                     io.printTable(rows);
                 }
-                case "3" -> { String id=io.ask("ID da conta: "); var c=contaService.buscar(id); var saldo = contaService.calcularSaldo(id); io.println("Conta: "+c.getNome()); io.println("Saldo atual: " + Money.fmt(saldo)); }
+                case "3" -> {
+                    String id=io.ask("ID da conta: ");
+                    var c = contaService.buscarResumo(id);
+                    io.println("Conta: " + c.getNome());
+                    io.println("Tipo: " + c.getTipo());
+                    io.println("Instituicao: " + nvl(c.getInstituicao()));
+                    io.println("Proprietario: " + c.getProprietario() + " (" + c.getProprietarioTipo() + ")");
+                    io.println("Saldo inicial: " + Money.fmt(c.getSaldoInicial()) + " (ref. " + Money.fmtDate(c.getDataReferenciaSaldo()) + ")");
+                    io.println("Saldo atual: " + Money.fmt(c.getSaldoAtual()));
+                    io.println("Situacao: " + (c.isAtiva() ? "Ativa" : "Inativa"));
+                }
                 case "4" -> {
                     String origem=io.ask("ID conta origem: "); String destino=io.ask("ID conta destino: ");
                     var valor=io.askMoney("Valor: "); var data=io.askDate("Data");
@@ -247,7 +261,14 @@ public class MainMenu implements CommandLineRunner {
                     transferenciaService.transferir(origem,destino,valor,data,obs);
                     io.success("Transferencia realizada (nao e receita/despesa).");
                 }
-                case "5" -> { String id=io.ask("ID da conta: "); var list=transferenciaService.listarPorConta(id); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"Data","Origem","Destino","Valor","Obs"}); for (var t:list) rows.add(new String[]{Money.fmtDate(t.getDataTransferencia()), t.getContaOrigem().getNome(), t.getContaDestino().getNome(), Money.fmt(t.getValor()), nvl(t.getObservacao())}); io.printTable(rows); }
+                case "5" -> {
+                    String id=io.ask("ID da conta: ");
+                    var list=transferenciaService.listarPorConta(id);
+                    List<String[]> rows=new ArrayList<>();
+                    rows.add(new String[]{"Data","Origem","Destino","Valor","Obs","Status"});
+                    for (var t:list) rows.add(new String[]{Money.fmtDate(t.getDataTransferencia()), t.getContaOrigemNome(), t.getContaDestinoNome(), Money.fmt(t.getValor()), nvl(t.getObservacao()), t.getStatus()});
+                    io.printTable(rows);
+                }
                 case "0" -> { return; }
                 default -> io.error("Opcao invalida.");
             }
@@ -310,22 +331,23 @@ public class MainMenu implements CommandLineRunner {
                 }
                 case "5" -> {
                     String id = io.ask("ID movimentacao: ");
-                    Movimentacao m = movimentacaoService.buscar(id);
-                    io.println("Descricao: " + m.getDescricao());
-                    io.println("Tipo: " + m.getTipo() + " | Valor: " + Money.fmt(m.getValor()) + " | Status: " + m.getStatus());
-                    io.println("Pessoa: " + (m.getPessoa()!=null?m.getPessoa().getNome():"-") + " | Conta: " + (m.getConta()!=null?m.getConta().getNome():"-"));
-                    io.println("Competencia: " + Money.fmtDate(m.getDataCompetencia()) + " | Caixa: " + Money.fmtDate(m.getDataCaixa()));
+                    var m = movimentacaoService.buscarResumo(id);
+                    io.println("Descricao: " + m.descricao);
+                    io.println("Tipo: " + m.tipo + " | Valor: " + Money.fmt(m.valor) + " | Status: " + m.status);
+                    io.println("Pessoa: " + m.pessoaNome + " | Conta: " + m.contaNome);
+                    io.println("Categoria: " + m.categoriaNome);
+                    io.println("Competencia: " + Money.fmtDate(m.dataCompetencia) + " | Caixa: " + Money.fmtDate(m.dataCaixa));
                     var parts = movimentacaoService.listarParticipacoes(id);
                     if (!parts.isEmpty()) {
                         List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"Pessoa","Responsabilidade","Pago","Saldo"});
-                        for (var p: parts) rows.add(new String[]{p.getPessoa().getNome(), Money.fmt(p.getValorResponsabilidade()), Money.fmt(p.getValorPago()), Money.fmt(p.getValorResponsabilidade().subtract(p.getValorPago()))});
+                        for (var p: parts) rows.add(new String[]{p.pessoaNome, Money.fmt(p.valorResponsabilidade), Money.fmt(p.valorPago), Money.fmt(p.valorResponsabilidade.subtract(p.valorPago))});
                         io.println("Rateio:");
                         io.printTable(rows);
                     }
                     var acertos = movimentacaoService.listarAcertos(id);
                     if (!acertos.isEmpty()) {
-                        List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"De","Para","Valor","Data"});
-                        for (var a: acertos) rows.add(new String[]{a.getDePessoa().getNome(), a.getParaPessoa().getNome(), Money.fmt(a.getValor()), Money.fmtDate(a.getData())});
+                        List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"De","Para","Valor","Data","Obs"});
+                        for (var a: acertos) rows.add(new String[]{a.dePessoa, a.paraPessoa, Money.fmt(a.valor), Money.fmtDate(a.data), nvl(a.observacao)});
                         io.println("Acertos:");
                         io.printTable(rows);
                     }
@@ -382,9 +404,9 @@ public class MainMenu implements CommandLineRunner {
         io.success("Movimentacao registrada. ID: " + m.getId());
     }
 
-    private void listarMovs(List<Movimentacao> list) {
+    private void listarMovs(List<br.com.financeiro.movimentacao.MovimentacaoResumo> list) {
         List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Data","Tipo","Descricao","Valor","Pessoa","Status"});
-        for (Movimentacao m: list) rows.add(new String[]{m.getId(), Money.fmtDate(m.getDataCompetencia()), m.getTipo().name(), m.getDescricao(), Money.fmt(m.getValor()), m.getPessoa()!=null?m.getPessoa().getNome():"-", m.getStatus().name()});
+        for (var m: list) rows.add(new String[]{m.id, Money.fmtDate(m.dataCompetencia), m.tipo, m.descricao, Money.fmt(m.valor), m.pessoaNome, m.status});
         io.printTable(rows);
     }
 
@@ -395,7 +417,7 @@ public class MainMenu implements CommandLineRunner {
     }
     private void listarContas() {
         List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Nome","Dono"});
-        for (ContaFinanceira c: contaService.listarAtivas()) rows.add(new String[]{c.getId(), c.getNome(), c.getNomeDono()});
+        for (var c: contaService.listarAtivasResumos()) rows.add(new String[]{c.getId(), c.getNome(), c.getProprietario()});
         io.printTable(rows);
     }
 
@@ -423,7 +445,7 @@ public class MainMenu implements CommandLineRunner {
                 }
                 case "2" -> { List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Nome","Tipo","Valor","Periodicidade","Ativa"}); for (ContaRecorrente c: recorrenciaService.listar()) rows.add(new String[]{c.getId(), c.getNome(), c.getTipo(), Money.fmt(c.getValorPrevisto()), c.getPeriodicidade(), c.isAtiva()?"Sim":"Nao"}); io.printTable(rows); }
                 case "3" -> { LocalDate ate = io.askDate("Gerar ate"); int n = recorrenciaService.gerarLancamentosPendentes(ate); io.success("Lancamentos gerados: " + n + " (idempotente - sem duplicar competencias)."); }
-                case "4" -> { var list = recorrenciaService.listarPendentes(); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Recorrencia","Competencia","Prevista","Valor","Status"}); for (var l: list) rows.add(new String[]{l.getId(), l.getContaRecorrente().getNome(), l.getCompetencia(), Money.fmtDate(l.getDataPrevista()), Money.fmt(l.getValorPrevisto()), l.getStatus()}); io.printTable(rows); }
+                case "4" -> { var list = recorrenciaService.listarPendentes(); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Recorrencia","Competencia","Prevista","Valor","Status"}); for (var l: list) rows.add(new String[]{l.id, l.recorrenciaNome, l.competencia, Money.fmtDate(l.dataPrevista), Money.fmt(l.valorPrevisto), l.status}); io.printTable(rows); }
                 case "5" -> { String id = io.ask("ID lancamento recorrente: "); LocalDate dt = io.askDate("Data pagamento/recebimento"); var m = recorrenciaService.confirmarPagamento(id, dt); io.success("Pagamento confirmado. Movimentacao: " + m.getId()); }
                 case "6" -> { recorrenciaService.pausar(io.ask("ID recorrencia: ")); io.success("Pausada."); }
                 case "7" -> { recorrenciaService.reativar(io.ask("ID recorrencia: ")); io.success("Reativada."); }
@@ -447,7 +469,7 @@ public class MainMenu implements CommandLineRunner {
                     var c = cartaoService.cadastrar(nome, inst, titular, limite, fechamento, venc);
                     io.success("Cartao cadastrado. ID: " + c.getId());
                 }
-                case "2" -> { List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Nome","Titular","Limite","Fech.","Venc."}); for (CartaoCredito c: cartaoService.listar()) rows.add(new String[]{c.getId(), c.getNome(), c.getTitular().getNome(), Money.fmt(c.getLimiteTotal()), String.valueOf(c.getDiaFechamento()), String.valueOf(c.getDiaVencimento())}); io.printTable(rows); }
+                case "2" -> { List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Nome","Titular","Limite","Fech.","Venc.","Ativo"}); for (var c: cartaoService.listar()) rows.add(new String[]{c.id, c.nome, c.titularNome, Money.fmt(c.limiteTotal), String.valueOf(c.diaFechamento), String.valueOf(c.diaVencimento), c.ativo?"Sim":"Nao"}); io.printTable(rows); }
                 case "3" -> { String id = io.ask("ID cartao: "); List<FaturaCartao> fs = cartaoService.listarFaturas(id); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Competencia","Fechamento","Vencimento","Total","Pago","Saldo","Status"}); for (FaturaCartao f: fs) rows.add(new String[]{f.getId(), f.getCompetenciaMes()+"/"+f.getCompetenciaAno(), Money.fmtDate(f.getDataFechamento()), Money.fmtDate(f.getDataVencimento()), Money.fmt(f.getValorTotal()), Money.fmt(f.getValorPago()), Money.fmt(f.getSaldoAberto()), f.getStatus()}); io.printTable(rows); }
                 case "4" -> { String faturaId = io.ask("ID fatura: "); listarContas(); String contaId = io.ask("ID conta pagadora: "); BigDecimal valor = io.askMoney("Valor pagamento: "); LocalDate data = io.askDate("Data pagamento"); cartaoService.pagarFatura(faturaId, contaId, valor, data, io.askOptional("Obs: ")); io.success("Pagamento registrado. (Pagamento de fatura nao duplica despesa - liquida o cartao.)"); }
                 case "5" -> { String id = io.ask("ID cartao: "); io.println("Limite disponivel: " + Money.fmt(cartaoService.calcularLimiteDisponivel(id))); }
@@ -478,7 +500,7 @@ public class MainMenu implements CommandLineRunner {
                     var c = parcelamentoService.criar(desc, total, qtd, compra, prim, pessoaId, blank(contaId), blank(cartaoId), blank(catId), blank(grupoId));
                     io.success("Compra parcelada criada. ID: " + c.getId() + " (soma parcelas = total, sem duplicidade)");
                 }
-                case "2" -> { var list = parcelamentoService.listar(); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Descricao","Total","Parcelas","Pessoa","Data"}); for (var c: list) rows.add(new String[]{c.getId(), c.getDescricao(), Money.fmt(c.getValorTotal()), String.valueOf(c.getQuantidadeParcelas()), c.getPessoa().getNome(), Money.fmtDate(c.getDataCompra())}); io.printTable(rows); }
+                case "2" -> { var list = parcelamentoService.listar(); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Descricao","Total","Parcelas","Pessoa","Data"}); for (var c: list) rows.add(new String[]{c.id, c.descricao, Money.fmt(c.valorTotal), String.valueOf(c.quantidadeParcelas), c.pessoaNome, Money.fmtDate(c.dataCompra)}); io.printTable(rows); }
                 case "3" -> { String id = io.ask("ID compra parcelada: "); List<Parcela> ps = parcelamentoService.listarParcelas(id); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","N","Valor","Vencimento","Pagamento","Status"}); for (Parcela p: ps) rows.add(new String[]{p.getId(), String.valueOf(p.getNumeroParcela()), Money.fmt(p.getValor()), Money.fmtDate(p.getDataVencimento()), Money.fmtDate(p.getDataPagamento()), p.getStatus()}); io.printTable(rows); }
                 case "4" -> { String pid = io.ask("ID parcela: "); LocalDate dt = io.askDate("Data pagamento"); parcelamentoService.pagarParcela(pid, dt); io.success("Parcela paga."); }
                 case "5" -> { String pid = io.ask("ID parcela: "); LocalDate dt = io.askDate("Data antecipacao"); parcelamentoService.anteciparParcela(pid, dt); io.success("Parcela antecipada (sem duplicar pagamento)."); }
@@ -504,10 +526,10 @@ public class MainMenu implements CommandLineRunner {
                     var r = reservaService.criar(nome, desc, blank(pessoaId), blank(grupoId), obj, saldoIni);
                     io.success("Reserva criada. ID: " + r.getId());
                 }
-                case "2" -> { var list = reservaService.listar(); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Nome","Dono","Saldo","Objetivo","Ativa"}); for (var r: list) { String prog = r.getObjetivoValor()!=null && r.getObjetivoValor().signum()>0 ? Money.fmt(r.getSaldo())+" / "+Money.fmt(r.getObjetivoValor()) : "-"; rows.add(new String[]{r.getId(), r.getNome(), r.getNomeDono(), Money.fmt(r.getSaldo()), prog, r.isAtiva()?"Sim":"Nao"});} io.printTable(rows); }
+                case "2" -> { var list = reservaService.listar(); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"ID","Nome","Dono","Saldo","Objetivo","Ativa"}); for (var r: list) { String prog = r.objetivoValor!=null && r.objetivoValor.signum()>0 ? Money.fmt(r.saldo)+" / "+Money.fmt(r.objetivoValor) : "-"; rows.add(new String[]{r.id, r.nome, r.nomeDono, Money.fmt(r.saldo), prog, r.ativa?"Sim":"Nao"});} io.printTable(rows); }
                 case "3" -> { String rid=io.ask("ID reserva: "); listarContas(); String cid=io.ask("ID conta origem: "); BigDecimal v=io.askMoney("Valor deposito: "); LocalDate d=io.askDate("Data"); reservaService.depositar(rid,cid,v,d,io.askOptional("Obs: ")); io.success("Deposito realizado (transferencia interna, nao e despesa)."); }
                 case "4" -> { String rid=io.ask("ID reserva: "); listarContas(); String cid=io.ask("ID conta destino: "); BigDecimal v=io.askMoney("Valor retirada: "); LocalDate d=io.askDate("Data"); reservaService.retirar(rid,cid,v,d,io.askOptional("Obs: ")); io.success("Retirada realizada (transferencia interna, nao e receita)."); }
-                case "5" -> { String rid=io.ask("ID reserva: "); var list=reservaService.historico(rid); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"Data","Tipo","Valor","Conta","Obs"}); for (var m:list) rows.add(new String[]{Money.fmtDate(m.getData()), m.getTipo(), Money.fmt(m.getValor()), m.getConta().getNome(), nvl(m.getObservacao())}); io.printTable(rows); }
+                case "5" -> { String rid=io.ask("ID reserva: "); var list=reservaService.historico(rid); List<String[]> rows=new ArrayList<>(); rows.add(new String[]{"Data","Tipo","Valor","Conta","Obs"}); for (var m:list) rows.add(new String[]{Money.fmtDate(m.data), m.tipo, Money.fmt(m.valor), m.contaNome, nvl(m.observacao)}); io.printTable(rows); }
                 case "0" -> { return; }
                 default -> io.error("Opcao invalida.");
             }
@@ -657,3 +679,7 @@ public class MainMenu implements CommandLineRunner {
     private String nvl(String s) { return s == null ? "" : s; }
     private String defaultZero(String s) { return (s == null || s.isBlank()) ? "0" : s.trim(); }
 }
+
+
+
+

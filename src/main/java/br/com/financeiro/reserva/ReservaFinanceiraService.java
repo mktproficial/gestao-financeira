@@ -33,18 +33,18 @@ public class ReservaFinanceiraService {
 
     @Transactional
     public ReservaFinanceira criar(String nome, String descricao, String pessoaId, String grupoId, BigDecimal objetivo, BigDecimal saldoInicial) {
-        if (nome == null || nome.isBlank()) throw new BusinessException("Nome da reserva é obrigatório.");
+        if (nome == null || nome.isBlank()) throw new BusinessException("Nome da reserva Ã© obrigatÃ³rio.");
         boolean temPessoa = pessoaId != null && !pessoaId.isBlank();
         boolean temGrupo = grupoId != null && !grupoId.isBlank();
-        if (temPessoa == temGrupo) throw new BusinessException("Reserva deve ter exatamente um proprietário: pessoa OU grupo.");
+        if (temPessoa == temGrupo) throw new BusinessException("Reserva deve ter exatamente um proprietÃ¡rio: pessoa OU grupo.");
         ReservaFinanceira r = new ReservaFinanceira();
         r.setNome(nome.trim());
         r.setDescricao(descricao == null || descricao.isBlank() ? null : descricao.trim());
         if (temPessoa) {
-            Pessoa p = pessoaRepo.findById(pessoaId).orElseThrow(() -> new BusinessException("Pessoa não encontrada."));
+            Pessoa p = pessoaRepo.findById(pessoaId).orElseThrow(() -> new BusinessException("Pessoa nÃ£o encontrada."));
             r.setPessoa(p);
         } else {
-            GrupoFamiliar g = grupoRepo.findById(grupoId).orElseThrow(() -> new BusinessException("Grupo não encontrado."));
+            GrupoFamiliar g = grupoRepo.findById(grupoId).orElseThrow(() -> new BusinessException("Grupo nÃ£o encontrado."));
             r.setGrupo(g);
         }
         r.setObjetivoValor(objetivo == null ? null : Money.scale(objetivo));
@@ -59,8 +59,8 @@ public class ReservaFinanceiraService {
     public MovimentacaoReserva depositar(String reservaId, String contaId, BigDecimal valor, LocalDate data, String observacao) {
         ReservaFinanceira r = buscar(reservaId);
         if (!r.isAtiva()) throw new BusinessException("Reserva inativa.");
-        ContaFinanceira c = contaRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta não encontrada."));
-        if (!Money.positive(valor)) throw new BusinessException("Valor do depósito deve ser maior que zero.");
+        ContaFinanceira c = contaRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta nÃ£o encontrada."));
+        if (!Money.positive(valor)) throw new BusinessException("Valor do depÃ³sito deve ser maior que zero.");
         contaService.validarSaldoSuficiente(c, Money.scale(valor));
         MovimentacaoReserva m = new MovimentacaoReserva();
         m.setReserva(r); m.setConta(c); m.setTipo("DEPOSITO"); m.setValor(Money.scale(valor));
@@ -76,7 +76,7 @@ public class ReservaFinanceiraService {
     public MovimentacaoReserva retirar(String reservaId, String contaId, BigDecimal valor, LocalDate data, String observacao) {
         ReservaFinanceira r = buscar(reservaId);
         if (!r.isAtiva()) throw new BusinessException("Reserva inativa.");
-        ContaFinanceira c = contaRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta não encontrada."));
+        ContaFinanceira c = contaRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta nÃ£o encontrada."));
         if (!Money.positive(valor)) throw new BusinessException("Valor da retirada deve ser maior que zero.");
         if (r.getSaldo().compareTo(Money.scale(valor)) < 0) throw new BusinessException("Saldo insuficiente na reserva.");
         MovimentacaoReserva m = new MovimentacaoReserva();
@@ -89,9 +89,14 @@ public class ReservaFinanceiraService {
         return m;
     }
 
-    @Transactional(readOnly=true) public ReservaFinanceira buscar(String id){ return repo.findById(id).orElseThrow(() -> new BusinessException("Reserva não encontrada.")); }
-    @Transactional(readOnly=true) public List<ReservaFinanceira> listar(){ return repo.findAllByOrderByNomeAsc(); }
-    @Transactional(readOnly=true) public List<MovimentacaoReserva> historico(String reservaId){ return movRepo.findByReservaIdOrderByDataDesc(reservaId); }
+    @Transactional(readOnly=true) public ReservaFinanceira buscar(String id){ return repo.findById(id).orElseThrow(() -> new BusinessException("Reserva nÃ£o encontrada.")); }
+    @Transactional(readOnly=true) public List<ReservaResumo> listar(){ 
+        return repo.findAllComProprietario().stream().map(r -> new ReservaResumo(r.getId(), r.getNome(), r.getNomeDono(), r.getSaldo(), r.getObjetivoValor(), r.isAtiva())).toList();
+    }
+    @Transactional(readOnly=true) public List<MovimentacaoReservaResumo> historico(String reservaId){ 
+        return movRepo.findDetalhadaByReservaId(reservaId).stream().map(m -> new MovimentacaoReservaResumo(m.getData(), m.getTipo(), m.getValor(), m.getConta().getNome(), m.getObservacao())).toList();
+    }
     private String blank(String s){ return (s==null||s.isBlank())?null:s.trim(); }
     private String esc(String s){ return s==null?"":s.replace("\\","\\\\").replace("\"","\\\""); }
 }
+

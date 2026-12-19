@@ -82,7 +82,7 @@ class CoreFinanceIntegrationTest extends BaseIntegrationTest {
         var mov = movimentacaoService.registrar(TipoMovimentacao.DESPESA, "Compra familiar", new BigDecimal("900.00"), LocalDate.now(), LocalDate.now(), null, null, pai.getId(), conta.getId(), null, "DINHEIRO", null, StatusMovimentacao.EFETIVADA, List.of(r1,r2,r3), "MANUAL");
         var partes = movimentacaoService.listarParticipacoes(mov.getId());
         assertEquals(3, partes.size());
-        BigDecimal soma = partes.stream().map(p -> p.getValorResponsabilidade()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal soma = partes.stream().map(p -> p.valorResponsabilidade).reduce(BigDecimal.ZERO, BigDecimal::add);
         assertEquals(Money.scale(new BigDecimal("900.00")), Money.scale(soma));
 
         // saldo debitou apenas uma vez (900) da conta de quem pagou
