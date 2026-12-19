@@ -9,4 +9,7 @@ public interface ParcelaRepository extends JpaRepository<Parcela,String> {
     List<Parcela> findVencidas(LocalDate hoje);
     @Query("select p from Parcela p where p.status = 'PENDENTE' order by p.dataVencimento asc")
     List<Parcela> findPendentes();
+
+    @Query("select p from Parcela p join fetch p.compraParcelada c left join fetch c.pessoa left join fetch c.grupo where p.status = 'PENDENTE' order by p.dataVencimento asc")
+    List<Parcela> findPendentesComCompra();
 }

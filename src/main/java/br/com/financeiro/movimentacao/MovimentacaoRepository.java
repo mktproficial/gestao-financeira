@@ -8,6 +8,17 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface MovimentacaoRepository extends JpaRepository<Movimentacao, String> {
+    @Query("select distinct m from Movimentacao m left join fetch m.pessoa left join fetch m.conta left join fetch m.categoria left join fetch m.subcategoria left join fetch m.grupo where m.pessoa.id = :pessoaId order by m.dataCompetencia desc, m.createdAt desc")
+    List<Movimentacao> findDetalhadaByPessoaId(String pessoaId);
+    @Query("select distinct m from Movimentacao m left join fetch m.pessoa left join fetch m.conta left join fetch m.categoria left join fetch m.subcategoria left join fetch m.grupo where m.grupo.id = :grupoId order by m.dataCompetencia desc, m.createdAt desc")
+    List<Movimentacao> findDetalhadaByGrupoId(String grupoId);
+    @Query("select distinct m from Movimentacao m left join fetch m.pessoa left join fetch m.conta left join fetch m.categoria left join fetch m.subcategoria left join fetch m.grupo where m.conta.id = :contaId order by m.dataCompetencia desc, m.createdAt desc")
+    List<Movimentacao> findDetalhadaByContaId(String contaId);
+    @Query("select distinct m from Movimentacao m left join fetch m.pessoa left join fetch m.conta left join fetch m.categoria left join fetch m.subcategoria left join fetch m.grupo order by m.dataCompetencia desc, m.createdAt desc")
+    List<Movimentacao> findAllDetalhada();
+    @Query("select m from Movimentacao m left join fetch m.pessoa left join fetch m.conta left join fetch m.categoria left join fetch m.subcategoria left join fetch m.grupo where m.id = :id")
+    java.util.Optional<Movimentacao> findDetalhadaById(String id);
+
     List<Movimentacao> findByPessoaIdOrderByDataCompetenciaDesc(String pessoaId);
     List<Movimentacao> findByGrupoIdOrderByDataCompetenciaDesc(String grupoId);
     List<Movimentacao> findByContaIdOrderByDataCompetenciaDesc(String contaId);
@@ -34,6 +45,11 @@ public interface MovimentacaoRepository extends JpaRepository<Movimentacao, Stri
     @Query("select coalesce(sum(m.valor),0) from Movimentacao m where m.grupo.id = :grupoId and m.tipo = :tipo and m.status = :status and m.dataCompetencia between :inicio and :fim")
     BigDecimal somaPorGrupoTipoPeriodoCompetencia(String grupoId, TipoMovimentacao tipo, StatusMovimentacao status, LocalDate inicio, LocalDate fim);
 
+    @Query("select distinct m from Movimentacao m left join fetch m.pessoa left join fetch m.conta left join fetch m.categoria left join fetch m.subcategoria left join fetch m.grupo " +
+            "where (:pessoaId is null or m.pessoa.id = :pessoaId) and (:grupoId is null or m.grupo.id = :grupoId) and (:tipo is null or m.tipo = :tipo) " +
+            "and m.dataCompetencia between :inicio and :fim order by m.dataCompetencia desc, m.createdAt desc")
+    List<Movimentacao> filtrarDetalhado(String pessoaId, String grupoId, TipoMovimentacao tipo, LocalDate inicio, LocalDate fim);
+
     @Query("select m from Movimentacao m where (:pessoaId is null or m.pessoa.id = :pessoaId) and (:grupoId is null or m.grupo.id = :grupoId) and (:tipo is null or m.tipo = :tipo) and m.dataCompetencia between :inicio and :fim order by m.dataCompetencia desc")
     List<Movimentacao> filtrar(String pessoaId, String grupoId, TipoMovimentacao tipo, LocalDate inicio, LocalDate fim);
 
@@ -44,5 +60,7 @@ public interface MovimentacaoRepository extends JpaRepository<Movimentacao, Stri
             "from pagamentos_divida pd join dividas d on d.id = pd.divida_id where pd.conta_id = :contaId", nativeQuery = true)
     BigDecimal somaPagamentosDividaPorConta(String contaId);
 }
+
+
 
 

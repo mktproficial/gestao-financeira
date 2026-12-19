@@ -75,8 +75,8 @@ public class DashboardService {
         }
         r.resultadoMes = Money.scale(r.entradasMes.subtract(r.despesasMes));
 
-        // saldos (visão global; para pessoa/grupo filtra)
-        contaRepo.findByAtivaTrueOrderByNomeAsc().forEach(c -> {
+        // saldos (visÃƒÂ£o global; para pessoa/grupo filtra)
+        contaRepo.findAtivasComProprietario().forEach(c -> {
             boolean inclui = true;
             if (pessoaId != null && !pessoaId.isBlank()) inclui = c.getPessoa() != null && pessoaId.equals(c.getPessoa().getId());
             if (grupoId != null && !grupoId.isBlank()) inclui = c.getGrupo() != null && grupoId.equals(c.getGrupo().getId());
@@ -121,7 +121,7 @@ public class DashboardService {
         });
         r.parcelasFuturas = Money.scale(r.parcelasFuturas);
 
-        r.recorrenciasProximas = lancRepo.findByStatusOrderByDataPrevistaAsc("PENDENTE").stream()
+        r.recorrenciasProximas = lancRepo.findPendentesComConta().stream()
                 .filter(l -> !l.getDataPrevista().isAfter(hoje.plusDays(15))).count();
 
         return r;
@@ -129,4 +129,6 @@ public class DashboardService {
 
     private BigDecimal n(BigDecimal v){ return v == null ? BigDecimal.ZERO : v; }
 }
+
+
 
