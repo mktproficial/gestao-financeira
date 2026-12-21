@@ -50,18 +50,18 @@ public class ParcelamentoService {
     @Transactional
     public CompraParcelada criar(String descricao, BigDecimal valorTotal, int quantidadeParcelas, LocalDate dataCompra, LocalDate primeiraCompetencia,
                                  String pessoaId, String contaId, String cartaoId, String categoriaId, String grupoId) {
-        if (descricao == null || descricao.isBlank()) throw new BusinessException("DescriÃ§Ã£o Ã© obrigatÃ³ria.");
+        if (descricao == null || descricao.isBlank()) throw new BusinessException("DescriÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o ÃƒÆ’Ã‚Â© obrigatÃƒÆ’Ã‚Â³ria.");
         if (!Money.positive(valorTotal)) throw new BusinessException("Valor total deve ser maior que zero.");
         if (quantidadeParcelas < 1) throw new BusinessException("Quantidade de parcelas deve ser >= 1.");
-        if (dataCompra == null) throw new BusinessException("Data da compra Ã© obrigatÃ³ria.");
+        if (dataCompra == null) throw new BusinessException("Data da compra ÃƒÆ’Ã‚Â© obrigatÃƒÆ’Ã‚Â³ria.");
         if (primeiraCompetencia == null) primeiraCompetencia = dataCompra;
-        Pessoa pessoa = pessoaRepo.findById(pessoaId).orElseThrow(() -> new BusinessException("Pessoa nÃ£o encontrada."));
-        ContaFinanceira conta = (contaId != null && !contaId.isBlank()) ? contaRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta nÃ£o encontrada.")) : null;
-        CartaoCredito cartao = (cartaoId != null && !cartaoId.isBlank()) ? cartaoRepo.findById(cartaoId).orElseThrow(() -> new BusinessException("CartÃ£o nÃ£o encontrado.")) : null;
-        Categoria categoria = (categoriaId != null && !categoriaId.isBlank()) ? categoriaRepo.findById(categoriaId).orElseThrow(() -> new BusinessException("Categoria nÃ£o encontrada.")) : null;
-        GrupoFamiliar grupo = (grupoId != null && !grupoId.isBlank()) ? grupoRepo.findById(grupoId).orElseThrow(() -> new BusinessException("Grupo nÃ£o encontrado.")) : null;
-        if (cartao != null && conta != null) throw new BusinessException("Informe conta OU cartÃ£o, nÃ£o ambos.");
-        if (cartao == null && conta == null) throw new BusinessException("Informe a conta ou o cartÃ£o da compra.");
+        Pessoa pessoa = pessoaRepo.findById(pessoaId).orElseThrow(() -> new BusinessException("Pessoa nÃƒÆ’Ã‚Â£o encontrada."));
+        ContaFinanceira conta = (contaId != null && !contaId.isBlank()) ? contaRepo.findById(contaId).orElseThrow(() -> new BusinessException("Conta nÃƒÆ’Ã‚Â£o encontrada.")) : null;
+        CartaoCredito cartao = (cartaoId != null && !cartaoId.isBlank()) ? cartaoRepo.findById(cartaoId).orElseThrow(() -> new BusinessException("CartÃƒÆ’Ã‚Â£o nÃƒÆ’Ã‚Â£o encontrado.")) : null;
+        Categoria categoria = (categoriaId != null && !categoriaId.isBlank()) ? categoriaRepo.findById(categoriaId).orElseThrow(() -> new BusinessException("Categoria nÃƒÆ’Ã‚Â£o encontrada.")) : null;
+        GrupoFamiliar grupo = (grupoId != null && !grupoId.isBlank()) ? grupoRepo.findById(grupoId).orElseThrow(() -> new BusinessException("Grupo nÃƒÆ’Ã‚Â£o encontrado.")) : null;
+        if (cartao != null && conta != null) throw new BusinessException("Informe conta OU cartÃƒÆ’Ã‚Â£o, nÃƒÆ’Ã‚Â£o ambos.");
+        if (cartao == null && conta == null) throw new BusinessException("Informe a conta ou o cartÃƒÆ’Ã‚Â£o da compra.");
 
         CompraParcelada c = new CompraParcelada();
         c.setDescricao(descricao.trim());
@@ -88,25 +88,25 @@ public class ParcelamentoService {
             p.setStatus("PENDENTE");
 
             if (cartao != null) {
-                // Compra no cartÃ£o: gera movimentaÃ§Ã£o de despesa (competÃªncia) UMA VEZ por parcela? 
-                // Regra: "Uma compra de R$ 500..." deve ser registrada como despesa uma Ãºnica vez.
-                // Para parcelada no cartÃ£o: o compromisso total Ã© a compra; as parcelas sÃ£o cronograma de fatura.
-                // Vamos registrar UMA movimentaÃ§Ã£o por parcela? Isso duplicaria o total. NÃƒO.
-                // Melhor: registrar UMA movimentaÃ§Ã£o pelo valor total na data da compra (competÃªncia) e vincular parcelas Ã  fatura.
-                // Mas tambÃ©m precisamos representar parcelas nas faturas. EntÃ£o: movimentaÃ§Ã£o Ãºnica (valor total) + parcelas vinculadas a faturas.
+                // Compra no cartÃƒÆ’Ã‚Â£o: gera movimentaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o de despesa (competÃƒÆ’Ã‚Âªncia) UMA VEZ por parcela? 
+                // Regra: "Uma compra de R$ 500..." deve ser registrada como despesa uma ÃƒÆ’Ã‚Âºnica vez.
+                // Para parcelada no cartÃƒÆ’Ã‚Â£o: o compromisso total ÃƒÆ’Ã‚Â© a compra; as parcelas sÃƒÆ’Ã‚Â£o cronograma de fatura.
+                // Vamos registrar UMA movimentaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o por parcela? Isso duplicaria o total. NÃƒÆ’Ã†â€™O.
+                // Melhor: registrar UMA movimentaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o pelo valor total na data da compra (competÃƒÆ’Ã‚Âªncia) e vincular parcelas ÃƒÆ’Ã‚Â  fatura.
+                // Mas tambÃƒÆ’Ã‚Â©m precisamos representar parcelas nas faturas. EntÃƒÆ’Ã‚Â£o: movimentaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o ÃƒÆ’Ã‚Âºnica (valor total) + parcelas vinculadas a faturas.
             }
             parcelas.add(p);
         }
         parcelaRepo.saveAll(parcelas);
 
         if (cartao != null) {
-            // Uma Ãºnica movimentaÃ§Ã£o de despesa (valor total) - competÃªncia = data da compra
+            // Uma ÃƒÆ’Ã‚Âºnica movimentaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o de despesa (valor total) - competÃƒÆ’Ã‚Âªncia = data da compra
             Movimentacao m = new Movimentacao();
             m.setTipo(TipoMovimentacao.DESPESA);
             m.setDescricao(descricao.trim() + " (parcelado " + quantidadeParcelas + "x)");
             m.setValor(Money.scale(valorTotal));
             m.setDataCompetencia(dataCompra);
-            m.setDataCaixa(null); // sÃ³ entra no caixa quando fatura paga
+            m.setDataCaixa(null); // sÃƒÆ’Ã‚Â³ entra no caixa quando fatura paga
             m.setCategoria(categoria);
             m.setPessoa(pessoa);
             m.setConta(null);
@@ -125,9 +125,9 @@ public class ParcelamentoService {
             }
             parcelaRepo.saveAll(parcelas);
         } else {
-            // Parcelamento sem cartÃ£o (boleto/carnÃª): cria movimentaÃ§Ã£o por parcela? 
-            // Aqui cada parcela Ã© um compromisso a pagar no vencimento; registra-se como despesa por competÃªncia de cada parcela.
-            // Mas o total nÃ£o deve ser duplicado. Se criarmos uma mov por parcela (cada uma com valor da parcela) a soma = total, sem duplicidade. OK.
+            // Parcelamento sem cartÃƒÆ’Ã‚Â£o (boleto/carnÃƒÆ’Ã‚Âª): cria movimentaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o por parcela? 
+            // Aqui cada parcela ÃƒÆ’Ã‚Â© um compromisso a pagar no vencimento; registra-se como despesa por competÃƒÆ’Ã‚Âªncia de cada parcela.
+            // Mas o total nÃƒÆ’Ã‚Â£o deve ser duplicado. Se criarmos uma mov por parcela (cada uma com valor da parcela) a soma = total, sem duplicidade. OK.
             for (Parcela p : parcelas) {
                 Movimentacao m = new Movimentacao();
                 m.setTipo(TipoMovimentacao.DESPESA);
@@ -156,15 +156,15 @@ public class ParcelamentoService {
 
     @Transactional
     public void pagarParcela(String parcelaId, LocalDate dataPagamento) {
-        Parcela p = parcelaRepo.findById(parcelaId).orElseThrow(() -> new BusinessException("Parcela nÃ£o encontrada."));
-        if ("PAGA".equals(p.getStatus()) || "ANTECIPADA".equals(p.getStatus())) throw new BusinessException("Parcela jÃ¡ estÃ¡ paga.");
+        Parcela p = parcelaRepo.findById(parcelaId).orElseThrow(() -> new BusinessException("Parcela nÃƒÆ’Ã‚Â£o encontrada."));
+        if ("PAGA".equals(p.getStatus()) || "ANTECIPADA".equals(p.getStatus())) throw new BusinessException("Parcela jÃƒÆ’Ã‚Â¡ estÃƒÆ’Ã‚Â¡ paga.");
         if ("CANCELADA".equals(p.getStatus())) throw new BusinessException("Parcela cancelada.");
         CompraParcelada compra = p.getCompraParcelada();
         if (compra.getCartaoId() != null) {
-            throw new BusinessException("Parcela de cartÃ£o Ã© quitada pelo pagamento da fatura. Use o menu de cartÃµes/faturas.");
+            throw new BusinessException("Parcela de cartÃƒÆ’Ã‚Â£o ÃƒÆ’Ã‚Â© quitada pelo pagamento da fatura. Use o menu de cartÃƒÆ’Ã‚Âµes/faturas.");
         }
-        // parcela direta: efetiva a movimentaÃ§Ã£o e debita conta
-        Movimentacao m = movRepo.findById(p.getMovimentacaoId()).orElseThrow(() -> new BusinessException("MovimentaÃ§Ã£o da parcela nÃ£o encontrada."));
+        // parcela direta: efetiva a movimentaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o e debita conta
+        Movimentacao m = movRepo.findById(p.getMovimentacaoId()).orElseThrow(() -> new BusinessException("MovimentaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o da parcela nÃƒÆ’Ã‚Â£o encontrada."));
         ContaFinanceira conta = m.getConta();
         if (conta != null) {
             contaService.validarSaldoSuficiente(conta, p.getValor());
@@ -182,16 +182,16 @@ public class ParcelamentoService {
 
     @Transactional
     public void anteciparParcela(String parcelaId, LocalDate dataPagamento) {
-        Parcela p = parcelaRepo.findById(parcelaId).orElseThrow(() -> new BusinessException("Parcela nÃ£o encontrada."));
+        Parcela p = parcelaRepo.findById(parcelaId).orElseThrow(() -> new BusinessException("Parcela nÃƒÆ’Ã‚Â£o encontrada."));
         if (!"PENDENTE".equals(p.getStatus())) throw new BusinessException("Apenas parcelas pendentes podem ser antecipadas.");
         pagarParcela(parcelaId, dataPagamento == null ? LocalDate.now() : dataPagamento);
-        // status jÃ¡ ajustado em pagarParcela (ANTECIPADA se antes do vencimento)
+        // status jÃƒÆ’Ã‚Â¡ ajustado em pagarParcela (ANTECIPADA se antes do vencimento)
     }
 
     @Transactional(readOnly=true) public List<CompraParceladaResumo> listar(){ return compraRepo.findAllComPessoa().stream().map(c -> new CompraParceladaResumo(c.getId(),c.getDescricao(),c.getValorTotal(),c.getQuantidadeParcelas(),c.getPessoa().getNome(),c.getDataCompra())).toList(); }
     @Transactional(readOnly=true) public List<CompraParcelada> listarEntidades(){ return compraRepo.findAllComPessoa(); }
-    @Transactional(readOnly=true) public List<Parcela> listarParcelas(String compraId){ return parcelaRepo.findByCompraParceladaIdOrderByNumeroParcelaAsc(compraId); }
-    @Transactional(readOnly=true) public List<Parcela> listarPendentes(){ return parcelaRepo.findPendentes(); }
+    @Transactional(readOnly=true) public List<Parcela> listarParcelas(String compraId){ return parcelaRepo.findByCompraParceladaIdComCompra(compraId); }
+    @Transactional(readOnly=true) public List<Parcela> listarPendentes(){ return parcelaRepo.findPendentesComCompra(); }
 
     public static List<BigDecimal> dividir(BigDecimal total, int n) {
         BigDecimal totalScaled = Money.scale(total);
@@ -208,4 +208,6 @@ public class ParcelamentoService {
 
     private String esc(String s){ return s==null?"":s.replace("\\","\\\\").replace("\"","\\\""); }
 }
+
+
 

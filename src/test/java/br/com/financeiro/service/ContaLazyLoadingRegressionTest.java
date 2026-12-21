@@ -20,7 +20,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(args = {"--no-cli"})
+@SpringBootTest
 class ContaLazyLoadingRegressionTest {
 
     @Autowired PessoaService pessoaService;
@@ -39,7 +39,6 @@ class ContaLazyLoadingRegressionTest {
         ContaFinanceira contaGrupo = contaService.criar("Conta Grupo Lazy", "CORRENTE", "Banco Y", null, g.getId(),
                 new BigDecimal("250.00"), LocalDate.now(), false);
 
-        // Chamada de serviço retorna DTOs prontos (sem lazy proxy) para uso pela CLI fora da transação.
         List<ContaResumo> resumos = contaService.listarResumos();
 
         ContaResumo rp = resumos.stream().filter(r -> r.getId().equals(contaPessoa.getId())).findFirst().orElseThrow();

@@ -1,4 +1,5 @@
 package br.com.financeiro.relatorio;
+import br.com.financeiro.common.BusinessException;
 import br.com.financeiro.common.Money;
 import br.com.financeiro.common.StatusMovimentacao;
 import br.com.financeiro.common.TipoMovimentacao;
@@ -34,6 +35,17 @@ public class RelatorioService {
 
     public String getReportsDir() { return props.getReports().getDir() == null ? "reports" : props.getReports().getDir(); }
 
+    public Path resolverArquivoSeguro(String nomeArquivo) {
+        if (nomeArquivo == null || nomeArquivo.isBlank()) throw new BusinessException("Arquivo inválido.");
+        String nome = Path.of(nomeArquivo).getFileName().toString();
+        if (!nome.equals(nomeArquivo)) throw new BusinessException("Nome de arquivo inválido.");
+        if (!nome.matches("[a-zA-Z0-9._-]+\\.(pdf|xlsx)")) throw new BusinessException("Tipo de arquivo inválido.");
+        Path base = Path.of(getReportsDir()).toAbsolutePath().normalize();
+        Path resolved = base.resolve(nome).normalize();
+        if (!resolved.startsWith(base)) throw new BusinessException("Caminho de arquivo inválido.");
+        return resolved;
+    }
+
     @Transactional(readOnly = true)
     public Path exportarMovimentacoesPdf(LocalDate inicio, LocalDate fim, String pessoaId, String grupoId, boolean porCaixa) throws Exception {
         Files.createDirectories(Path.of(getReportsDir()));
@@ -49,13 +61,13 @@ public class RelatorioService {
             doc.open();
             Font title = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 14);
             Font normal = FontFactory.getFont(FontFactory.HELVETICA, 9);
-            doc.add(new Paragraph("RelatÃ³rio de MovimentaÃ§Ãµes (" + (porCaixa ? "Caixa" : "CompetÃªncia") + ")", title));
-            doc.add(new Paragraph("PerÃ­odo: " + Money.fmtDate(inicio) + " a " + Money.fmtDate(fim)));
+            doc.add(new Paragraph("Relatório de Movimentações (" + (porCaixa ? "Caixa" : "Competência") + ")", title));
+            doc.add(new Paragraph("Período: " + Money.fmtDate(inicio) + " a " + Money.fmtDate(fim)));
             doc.add(new Paragraph(" "));
 
             PdfPTable table = new PdfPTable(new float[]{2,2,5,2,3,3,2});
             table.setWidthPercentage(100);
-            addHeader(table, "Data", "Tipo", "DescriÃ§Ã£o", "Valor", "Pessoa", "Categoria", "Status");
+            addHeader(table, "Data", "Tipo", "Descrição", "Valor", "Pessoa", "Categoria", "Status");
             BigDecimal totalEnt = BigDecimal.ZERO, totalDesp = BigDecimal.ZERO;
             for (Movimentacao m : lista) {
                 LocalDate data = porCaixa ? m.getDataCaixa() : m.getDataCompetencia();
@@ -88,10 +100,10 @@ public class RelatorioService {
         String nome = "movimentacoes_" + inicio + "_a_" + fim + "_" + ts() + ".xlsx";
         Path out = Path.of(getReportsDir(), nome);
         try (Workbook wb = new XSSFWorkbook(); FileOutputStream fos = new FileOutputStream(out.toFile())) {
-            Sheet sh = wb.createSheet("MovimentaÃ§Ãµes");
+            Sheet sh = wb.createSheet("Movimentações");
             int r = 0;
             org.apache.poi.ss.usermodel.Row header = sh.createRow(r++);
-            String[] cols = {"Data competÃªncia","Data caixa","Tipo","DescriÃ§Ã£o","Valor","Pessoa","Conta","Categoria","Status"};
+            String[] cols = {"Data competência","Data caixa","Tipo","Descrição","Valor","Pessoa","Conta","Categoria","Status"};
             for (int i=0;i<cols.length;i++) header.createCell(i).setCellValue(cols[i]);
             for (Movimentacao m : lista) {
                 org.apache.poi.ss.usermodel.Row row = sh.createRow(r++);
@@ -127,8 +139,8 @@ public class RelatorioService {
             Font normal = FontFactory.getFont(FontFactory.HELVETICA, 11);
             doc.add(new Paragraph("Resumo Financeiro Mensal - " + mes, title));
             doc.add(new Paragraph(" "));
-            doc.add(new Paragraph("Entradas (competÃªncia): " + Money.fmt(ent), normal));
-            doc.add(new Paragraph("Despesas (competÃªncia): " + Money.fmt(desp), normal));
+            doc.add(new Paragraph("Entradas (competência): " + Money.fmt(ent), normal));
+            doc.add(new Paragraph("Despesas (competência): " + Money.fmt(desp), normal));
             doc.add(new Paragraph("Resultado: " + Money.fmt(ent.subtract(desp)), normal));
             doc.add(new Paragraph(" "));
             doc.add(new Paragraph("Gerado em: " + Money.fmtDate(LocalDate.now()), normal));
@@ -150,4 +162,3 @@ public class RelatorioService {
     private String blank(String s){ return (s==null||s.isBlank())?null:s; }
     private BigDecimal n(BigDecimal v){ return v==null?BigDecimal.ZERO:v; }
 }
-

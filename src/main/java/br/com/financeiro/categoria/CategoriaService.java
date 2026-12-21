@@ -26,6 +26,11 @@ public class CategoriaService {
             if (parent.getParent() != null) throw new BusinessException("Apenas um nível de subcategoria é suportado.");
             if (parent.getTipo() != tipo) throw new BusinessException("Subcategoria deve ter o mesmo tipo da categoria pai.");
             c.setParent(parent);
+            boolean existe = repo.existsByParentIdAndTipoAndNomeIgnoreCase(parent.getId(), tipo, c.getNome());
+            if (existe) throw new BusinessException("Já existe categoria com esse nome para o mesmo pai e tipo.");
+        } else {
+            boolean existe = repo.existsByParentIsNullAndTipoAndNomeIgnoreCase(tipo, c.getNome());
+            if (existe) throw new BusinessException("Já existe categoria com esse nome para o mesmo pai e tipo.");
         }
         Categoria saved = repo.save(c);
         auditoria.registrar("CATEGORIA", saved.getId(), "CRIACAO", null, "{\"nome\":\""+esc(saved.getNome())+"\",\"tipo\":\""+saved.getTipo()+"\"}", null);
@@ -36,8 +41,13 @@ public class CategoriaService {
     public Categoria atualizar(String id, String nome){
         Categoria c = buscar(id);
         if (nome==null || nome.isBlank()) throw new BusinessException("Nome da categoria é obrigatório.");
+        String novoNome = nome.trim();
+        boolean duplicada = c.getParent() == null
+                ? repo.existsByParentIsNullAndTipoAndNomeIgnoreCaseAndIdNot(c.getTipo(), novoNome, c.getId())
+                : repo.existsByParentIdAndTipoAndNomeIgnoreCaseAndIdNot(c.getParent().getId(), c.getTipo(), novoNome, c.getId());
+        if (duplicada) throw new BusinessException("Já existe categoria com esse nome para o mesmo pai e tipo.");
         String antes = "{\"nome\":\""+esc(c.getNome())+"\"}";
-        c.setNome(nome.trim());
+        c.setNome(novoNome);
         Categoria saved = repo.save(c);
         auditoria.registrar("CATEGORIA", saved.getId(), "ALTERACAO", antes, "{\"nome\":\""+esc(saved.getNome())+"\"}", null);
         return saved;
