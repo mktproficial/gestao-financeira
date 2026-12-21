@@ -122,9 +122,9 @@ public class DividaService {
         auditoria.registrar("DIVIDA", d.getId(), "CANCELAMENTO", null, "{\"status\":\"CANCELADA\"}", justificativa);
     }
 
-    @Transactional(readOnly=true) public Divida buscar(String id){ return repo.findById(id).orElseThrow(() -> new BusinessException("Dívida não encontrada.")); }
-    @Transactional(readOnly=true) public List<Divida> listar(){ return repo.findAllByOrderByDataInicioDesc(); }
-    @Transactional(readOnly=true) public List<PagamentoDivida> listarPagamentos(String dividaId){ return pagRepo.findByDividaIdOrderByDataPagamentoDesc(dividaId); }
+    @Transactional(readOnly=true) public Divida buscar(String id){ return repo.findByIdComPessoa(id).orElseThrow(() -> new BusinessException("Dívida não encontrada.")); }
+    @Transactional(readOnly=true) public List<Divida> listar(){ return repo.findAllComPessoaOrderByDataInicioDesc(); }
+    @Transactional(readOnly=true) public List<PagamentoDivida> listarPagamentos(String dividaId){ return pagRepo.findByDividaIdComDetalhes(dividaId); }
     @Transactional(readOnly=true) public List<ParcelaDivida> listarParcelas(String dividaId){ return parcelaRepo.findByDividaIdOrderByNumeroParcelaAsc(dividaId); }
 
     private String esc(String s){ return s==null?"":s.replace("\\","\\\\").replace("\"","\\\""); }

@@ -19,7 +19,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(args = {"--no-cli"})
+@SpringBootTest
 class LazyLoadingAuditRegressionTest {
 
     @Autowired PessoaService pessoaService;
@@ -78,7 +78,7 @@ class LazyLoadingAuditRegressionTest {
         var compras = parcelamentoService.listar();
         assertTrue(compras.stream().anyMatch(c -> c.id.equals(compra.getId()) && c.pessoaNome.equals(p.getNome())));
 
-        var rec = recorrenciaService.criar("Rec Lazy", "DESPESA", new BigDecimal("30.00"), null, p.getId(), conta.getId(), null, "MENSAL", null, 5, LocalDate.now().minusMonths(1), null);
+        recorrenciaService.criar("Rec Lazy", "DESPESA", new BigDecimal("30.00"), null, p.getId(), conta.getId(), null, "MENSAL", null, 5, LocalDate.now().minusMonths(1), null);
         recorrenciaService.gerarLancamentosPendentes(LocalDate.now().plusMonths(1));
         var pend = recorrenciaService.listarPendentes();
         assertTrue(pend.stream().anyMatch(l -> l.recorrenciaNome.equals("Rec Lazy")));

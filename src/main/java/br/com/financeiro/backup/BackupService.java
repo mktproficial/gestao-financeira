@@ -89,9 +89,10 @@ public class BackupService {
     @Transactional
     public void restaurar(String caminhoArquivo, boolean confirmado) {
         if (!confirmado) throw new BusinessException("Restauração não confirmada.");
-        Path in = Path.of(caminhoArquivo);
-        if (!Files.exists(in)) throw new BusinessException("Arquivo de backup não encontrado: " + caminhoArquivo);
+        Path in = resolverArquivoBackupSeguro(caminhoArquivo);
+        if (!Files.exists(in)) throw new BusinessException("Arquivo de backup não encontrado.");
         if (!Files.isRegularFile(in)) throw new BusinessException("Caminho inválido.");
+        if (!validarArquivo(in)) throw new BusinessException("Arquivo de backup inválido.");
         backupPreventivo();
 
         String mysql = props.getMysql().getMysql() == null || props.getMysql().getMysql().isBlank() ? "mysql" : props.getMysql().getMysql();
@@ -123,8 +124,39 @@ public class BackupService {
         }
     }
 
+    @Transactional
+    public void restaurarPorId(String backupId, boolean confirmado, String confirmacaoTexto) {
+        if (!confirmado) throw new BusinessException("Restauração não confirmada.");
+        if (confirmacaoTexto == null || !"RESTAURAR".equals(confirmacaoTexto.trim().toUpperCase())) {
+            throw new BusinessException("Confirmação textual inválida. Informe RESTAURAR.");
+        }
+        BackupHistorico h = repo.findById(backupId).orElseThrow(() -> new BusinessException("Histórico de backup não encontrado."));
+        restaurar(h.getCaminhoArquivo(), true);
+    }
+
     @Transactional(readOnly=true)
     public List<BackupHistorico> listar() { return repo.findTop50ByOrderByCriadoEmDesc(); }
+
+    @Transactional(readOnly=true)
+    public BackupHistorico buscar(String id) { return repo.findById(id).orElseThrow(() -> new BusinessException("Backup não encontrado.")); }
+
+    public Path resolverArquivoBackupSeguro(String caminhoOuNome) {
+        if (caminhoOuNome == null || caminhoOuNome.isBlank()) throw new BusinessException("Arquivo de backup inválido.");
+        String nome = Path.of(caminhoOuNome).getFileName().toString();
+        if (!nome.equals(caminhoOuNome) && !Path.of(caminhoOuNome).isAbsolute()) {
+            // bloqueia caminhos relativos com separadores
+            throw new BusinessException("Caminho de backup inválido.");
+        }
+        if (nome.contains("..") || nome.contains("/") || nome.contains("\\")) throw new BusinessException("Caminho de backup inválido.");
+        if (!nome.matches("[a-zA-Z0-9._-]+\\.sql")) throw new BusinessException("Nome de arquivo de backup inválido.");
+        Path base = Path.of(getBackupDir()).toAbsolutePath().normalize();
+        Path resolved = base.resolve(nome).normalize();
+        if (!resolved.startsWith(base)) throw new BusinessException("Caminho de backup inválido.");
+        // permite também caminho absoluto já salvo no histórico, desde que normalize para dentro do dir
+        Path informado = Path.of(caminhoOuNome).toAbsolutePath().normalize();
+        if (informado.startsWith(base) && informado.getFileName().toString().equals(nome)) return informado;
+        return resolved;
+    }
 
     @Transactional
     public int aplicarRetencao() {
@@ -135,8 +167,11 @@ public class BackupService {
     }
 
     public boolean validarArquivo(String caminho) {
+        try { return validarArquivo(Path.of(caminho)); } catch (Exception e) { return false; }
+    }
+
+    public boolean validarArquivo(Path p) {
         try {
-            Path p = Path.of(caminho);
             if (!Files.exists(p) || !Files.isRegularFile(p)) return false;
             if (Files.size(p) < 10) return false;
             try (BufferedReader br = Files.newBufferedReader(p)) {

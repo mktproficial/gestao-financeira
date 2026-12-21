@@ -8,4 +8,8 @@ public interface CategoriaRepository extends JpaRepository<Categoria, String> {
     List<Categoria> findByTipoAndParentIsNullAndAtivaTrueOrderByNomeAsc(TipoCategoria tipo);
     List<Categoria> findByParentIdOrderByNomeAsc(String parentId);
     List<Categoria> findByAtivaTrueOrderByTipoAscNomeAsc();
+    boolean existsByParentIsNullAndTipoAndNomeIgnoreCase(TipoCategoria tipo, String nome);
+    boolean existsByParentIdAndTipoAndNomeIgnoreCase(String parentId, TipoCategoria tipo, String nome);
+    boolean existsByParentIsNullAndTipoAndNomeIgnoreCaseAndIdNot(TipoCategoria tipo, String nome, String id);
+    boolean existsByParentIdAndTipoAndNomeIgnoreCaseAndIdNot(String parentId, TipoCategoria tipo, String nome, String id);
 }
