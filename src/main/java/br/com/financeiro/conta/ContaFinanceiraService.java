@@ -70,6 +70,14 @@ public class ContaFinanceiraService {
         auditoria.registrar("CONTA", c.getId(), "DESATIVACAO", null, null, null);
     }
 
+    @Transactional
+    public void reativar(String id) {
+        ContaFinanceira c = buscarEntidade(id);
+        c.setAtiva(true);
+        repo.save(c);
+        auditoria.registrar("CONTA", c.getId(), "REATIVACAO", null, null, null);
+    }
+
     @Transactional(readOnly = true)
     public ContaFinanceira buscar(String id) {
         return repo.findByIdComProprietario(id).orElseThrow(() -> new BusinessException("Conta nao encontrada."));

@@ -35,6 +35,9 @@ public class BackupService {
     public BackupHistorico backupPreventivo() { return executarBackup("PREVENTIVO"); }
 
     private synchronized BackupHistorico executarBackup(String tipo) {
+        if (datasourceUrl == null || !datasourceUrl.toLowerCase().startsWith("jdbc:mysql:")) {
+            throw new BusinessException("Backup via mysqldump disponivel apenas para banco MySQL.");
+        }
         try {
             Files.createDirectories(Path.of(getBackupDir()));
             String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));

@@ -2,6 +2,9 @@
 /logs/
 /backups/
 /reports/
+/data/
+/frontend/node_modules/
+/frontend/dist/
 .env
 *.log
 *.iml

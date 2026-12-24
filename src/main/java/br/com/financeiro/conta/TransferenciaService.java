@@ -23,13 +23,13 @@ public class TransferenciaService {
 
     @Transactional
     public Transferencia transferir(String contaOrigemId, String contaDestinoId, BigDecimal valor, LocalDate data, String observacao) {
-        if (contaOrigemId == null || contaDestinoId == null) throw new BusinessException("Contas de origem e destino sao obrigatorias.");
+        if (contaOrigemId == null || contaDestinoId == null) throw new BusinessException("Contas de origem e destino são obrigatórias.");
         if (contaOrigemId.equals(contaDestinoId)) throw new BusinessException("Conta de origem e destino devem ser diferentes.");
-        if (!Money.positive(valor)) throw new BusinessException("Valor da transferencia deve ser maior que zero.");
-        if (data == null) throw new BusinessException("Data da transferencia e obrigatoria.");
-        ContaFinanceira origem = contaRepo.findById(contaOrigemId).orElseThrow(() -> new BusinessException("Conta de origem nao encontrada."));
-        ContaFinanceira destino = contaRepo.findById(contaDestinoId).orElseThrow(() -> new BusinessException("Conta de destino nao encontrada."));
-        if (!origem.isAtiva() || !destino.isAtiva()) throw new BusinessException("Contas inativas nao podem ser usadas em transferencias.");
+        if (!Money.positive(valor)) throw new BusinessException("Valor da transferência deve ser maior que zero.");
+        if (data == null) throw new BusinessException("Data da transferência é obrigatória.");
+        ContaFinanceira origem = contaRepo.findById(contaOrigemId).orElseThrow(() -> new BusinessException("Conta de origem não encontrada."));
+        ContaFinanceira destino = contaRepo.findById(contaDestinoId).orElseThrow(() -> new BusinessException("Conta de destino não encontrada."));
+        if (!origem.isAtiva() || !destino.isAtiva()) throw new BusinessException("Contas inativas não podem ser usadas em transferências.");
         contaService.validarSaldoSuficiente(origem, Money.scale(valor));
         Transferencia t = new Transferencia();
         t.setContaOrigem(origem);
@@ -40,8 +40,16 @@ public class TransferenciaService {
         t.setStatus("EFETIVADA");
         Transferencia saved = repo.save(t);
         auditoria.registrar("TRANSFERENCIA", saved.getId(), "CRIACAO", null,
-                "{\"origem\":\""+origem.getNome()+"\",\"destino\":\""+destino.getNome()+"\",\"valor\":\""+Money.scale(valor)+"\"}", null);
+                "{\"origem\":\"" + origem.getNome() + "\",\"destino\":\"" + destino.getNome() + "\",\"valor\":\"" + Money.scale(valor) + "\"}", null);
         return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TransferenciaResumo> listarTodas() {
+        return repo.findAllComContas().stream()
+                .map(t -> new TransferenciaResumo(t.getId(), t.getDataTransferencia(), t.getContaOrigem().getNome(),
+                        t.getContaDestino().getNome(), t.getValor(), t.getObservacao(), t.getStatus()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
